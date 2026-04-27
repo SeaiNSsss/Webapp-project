@@ -2,13 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:tflite_flutter/tflite_flutter.dart';
 import '../models/emotion_result.dart';
 import '../models/emotion_type.dart';
 import '../utils/emotion_constants.dart';
 
 class EmotionDetectionService {
-  Interpreter? _interpreter;
   List<double>? _scalerMean;
   List<double>? _scalerScale;
   List<String>? _emotionLabels;
@@ -24,17 +22,10 @@ class EmotionDetectionService {
 
   Future<void> loadModel() async {
     try {
-
-      _interpreter = await Interpreter.fromAsset('models/emotion_model.tflite');
-      debugPrint('✅ TFLite model loaded');
-
-      final inputShape = _interpreter!.getInputTensor(0).shape;
-      final outputShape = _interpreter!.getOutputTensor(0).shape;
-      debugPrint('   Input shape: $inputShape');
-      debugPrint('   Output shape: $outputShape');
-
+      // Web builds do not support tflite_flutter (dart:ffi).
+      // Keep loading metadata and use heuristic fallback detection.
+      debugPrint('ℹ️ Using fallback emotion detection (no TFLite runtime).');
       await _loadScalerParams();
-
       await _loadEmotionLabels();
 
       _isModelLoaded = true;
@@ -149,11 +140,7 @@ class EmotionDetectionService {
 
   Future<EmotionResult> detectFromEEG(Map<String, double> eegData) async {
     try {
-      if (_interpreter != null) {
-        return _predictWithTFLite(eegData);
-      } else {
-        return _fallbackDetection(eegData);
-      }
+      return _fallbackDetection(eegData);
     } catch (e) {
       _lastError = 'Detection error: $e';
       debugPrint('❌ $_lastError');
@@ -162,68 +149,7 @@ class EmotionDetectionService {
   }
 
   EmotionResult _predictWithTFLite(Map<String, double> eegData) {
-
-    List<double> features = _generateFeatures(eegData);
-
-    List<double> scaledFeatures = _scaleFeatures(features);
-
-    var input = List.generate(
-      1,
-      (_) => List.generate(
-        _numFeatures,
-        (i) => [scaledFeatures[i].isNaN ? 0.0 : scaledFeatures[i]],
-      ),
-    );
-
-    var output = List.generate(1, (_) => List.filled(_numClasses, 0.0));
-
-    _interpreter!.run(input, output);
-
-    List<double> scores = output[0];
-
-    double sumExp = 0;
-    List<double> expScores = [];
-    for (var s in scores) {
-      double e = _exp(s);
-      expScores.add(e);
-      sumExp += e;
-    }
-    if (sumExp > 0) {
-      scores = expScores.map((e) => e / sumExp).toList();
-    }
-
-    int bestIdx = 0;
-    double bestScore = scores[0];
-    for (int i = 1; i < scores.length; i++) {
-      if (scores[i] > bestScore) {
-        bestScore = scores[i];
-        bestIdx = i;
-      }
-    }
-
-    String emotionLabel = _indexToLabel?[bestIdx.toString()] ??
-        (_emotionLabels != null && bestIdx < _emotionLabels!.length
-            ? _emotionLabels![bestIdx]
-            : 'neutral');
-
-    String mappedEmotion = _mapModelLabel(emotionLabel);
-
-    Map<String, double> allScores = {};
-    for (int i = 0; i < scores.length; i++) {
-      String label = _indexToLabel?[i.toString()] ??
-          (_emotionLabels != null && i < _emotionLabels!.length
-              ? _emotionLabels![i]
-              : 'class_$i');
-      String mapped = _mapModelLabel(label);
-      allScores[mapped] = double.parse(scores[i].toStringAsFixed(4));
-    }
-
-    return EmotionResult(
-      emotionType: mappedEmotion,
-      confidence: bestScore,
-      timestamp: DateTime.now(),
-      allScores: allScores,
-    );
+    return _fallbackDetection(eegData);
   }
 
   String _mapModelLabel(String label) {
@@ -317,8 +243,6 @@ class EmotionDetectionService {
   }
 
   void dispose() {
-    _interpreter?.close();
-    _interpreter = null;
     _isModelLoaded = false;
   }
 }

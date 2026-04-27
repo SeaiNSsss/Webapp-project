@@ -105,8 +105,8 @@ class DailyRoutineScreen extends StatelessWidget {
             _buildRoutineCard(
               time: '09:00',
               emoji: '📱',
-              title: 'ทำแบบทดสอบ PHQ-9',
-              description: 'ประเมินสุขภาพจิตประจำวัน ติดตามแนวโน้มการเปลี่ยนแปลง',
+              title: 'ทำแบบทดสอบ TGDS / MMSE',
+              description: 'ประเมินอารมณ์และสภาพสมองเบื้องต้นเพื่อติดตามการเปลี่ยนแปลง',
               color: Colors.blue,
             ),
             _buildTimelineDivider(),

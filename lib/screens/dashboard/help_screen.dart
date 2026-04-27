@@ -91,8 +91,8 @@ class HelpScreen extends StatelessWidget {
             _buildFeatureCard(
               icon: Icons.quiz_outlined,
               iconColor: Colors.blue,
-              title: 'แบบทดสอบ PHQ-9',
-              description: 'ทำแบบทดสอบเพื่อประเมินสุขภาพจิตของคุณ ผลลัพธ์จะบันทึกไว้ในประวัติ',
+              title: 'แบบทดสอบ TGDS / MMSE',
+              description: 'ทำแบบประเมิน TGDS และแบบทดสอบสภาพสมองเบื้องต้น MMSE-Thai 2002',
             ),
             _buildFeatureCard(
               icon: Icons.games_outlined,
@@ -111,12 +111,6 @@ class HelpScreen extends StatelessWidget {
               iconColor: Colors.purple,
               title: 'แชทคำแนะนำ AI',
               description: 'พูดคุยกับ AI เพื่อรับคำแนะนำด้านสุขภาพจิต พร้อมระบบ RAG ที่ให้ข้อมูลแม่นยำ',
-            ),
-            _buildFeatureCard(
-              icon: Icons.bluetooth,
-              iconColor: Colors.indigo,
-              title: 'เชื่อมต่อ Muse S',
-              description: 'เชื่อมต่ออุปกรณ์ Muse S เพื่อวัดคลื่นสมอง EEG แบบ real-time',
             ),
 
             const SizedBox(height: 24),

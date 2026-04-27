@@ -3,7 +3,6 @@ import '../models/user.dart';
 import 'dashboard/home_screen.dart';
 import 'dashboard/recommendation_screen.dart';
 import 'dashboard/profile_screen.dart';
-import 'dashboard/activities_dashboard_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   final User user;
@@ -32,7 +31,6 @@ class _MainNavigationState extends State<MainNavigation> {
     HomeScreen(user: _currentUser),
     RecommendationScreen(user: _currentUser),
     ProfileScreen(user: _currentUser, onUserUpdated: _onUserUpdated),
-    ActivitiesDashboardScreen(user: _currentUser),
   ];
 
   @override
@@ -71,7 +69,6 @@ class _MainNavigationState extends State<MainNavigation> {
                 _buildNavItem(0, Icons.home_rounded, 'หน้าแรก'),
                 _buildNavItem(1, Icons.chat_bubble_rounded, 'คำแนะนำ'),
                 _buildNavItem(2, Icons.person_rounded, 'โปรไฟล์'),
-                _buildNavItem(3, Icons.grid_view_rounded, 'กิจกรรม'),
               ],
             ),
           ),

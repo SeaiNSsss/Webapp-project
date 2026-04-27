@@ -4,6 +4,9 @@ import '../../models/user.dart';
 import '../../services/api_service.dart';
 import 'settings_screen.dart';
 
+enum AssessmentType { tgds, mmse }
+enum MmseEducationLevel { illiterate, primary, higher }
+
 class TestScreen extends StatefulWidget {
   final User? user;
 
@@ -16,67 +19,86 @@ class TestScreen extends StatefulWidget {
 class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateMixin {
   bool _hasStarted = false;
   int _currentQuestion = 0;
-  List<int> _answers = [];
+  final List<int> _answers = [];
   int? _selectedAnswer;
+  AssessmentType _selectedAssessment = AssessmentType.tgds;
+  MmseEducationLevel _mmseEducationLevel = MmseEducationLevel.primary;
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
 
-  static const String _phq9Instruction =
-    'ในช่วง 2 สัปดาห์ที่ผ่านมา คุณได้รับความเดือดร้อนจากปัญหาต่อไปนี้ มากน้อยเพียงใด';
+  static const List<String> _tgdsAnswerOptions = ['ใช่', 'ไม่ใช่'];
+  static const List<String> _mmseAnswerOptions = ['ทำได้ถูกต้อง', 'ทำไม่ได้/ผิด'];
 
-  static const List<String> _answerOptions = [
-    'ไม่เลย',
-    'หลายวัน',
-    'มากกว่าครึ่งหนึ่งของวัน',
-    'เกือบทุกวัน',
+  static const List<Map<String, dynamic>> _tgdsQuestions = [
+    {'question': 'ท่านพอใจกับชีวิตความเป็นอยู่ขณะนี้', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านไม่อยากทำในสิ่งที่เคยสนใจหรือทำเป็นประจำ', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกชีวิตของท่านช่วงนี้ว่างเปล่า ไม่รู้จะทำอะไร', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกเบื่อหน่ายบ่อยๆ', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านหวังว่าจะมีสิ่งที่ดีเกิดขึ้นในวันหน้า', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านมีเรื่องกังวลตลอดเวลา และเลิกคิดไม่ได้', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ส่วนใหญ่แล้วท่านรู้สึกอารมณ์ดี', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านรู้สึกกลัวว่าจะมีเรื่องไม่ดีเกิดกับท่าน', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ส่วนใหญ่ท่านรู้สึกมีความสุข', 'yesScore': 0, 'noScore': 1},
+    {'question': 'บ่อยครั้งที่ท่านรู้สึกไม่มีที่พึ่ง', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกกระวนกระวาย กระสับกระส่ายบ่อยๆ', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านชอบอยู่กับบ้านมากกว่าที่จะออกนอกบ้าน', 'yesScore': 1, 'noScore': 0},
+    {'question': 'บ่อยครั้งที่ท่านรู้สึกวิตกกังวลเกี่ยวกับชีวิตข้างหน้า', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านคิดว่าความจำท่านไม่ดีเท่ากับคนอื่น', 'yesScore': 1, 'noScore': 0},
+    {'question': 'การมีชีวิตอยู่ถึงปัจจุบันนี้เป็นเรื่องน่ายินดีหรือไม่', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านรู้สึกหมดกำลังใจหรือเศร้าใจบ่อยๆ', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกว่าชีวิตของท่านช่วงนี้ไม่มีคุณค่า', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกกังวลมากกับชีวิตที่ผ่านมา', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกว่าชีวิตนี้ยังมีเรื่องน่าสนุกอีกมาก', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านรู้สึกลำบากที่จะเริ่มต้นทำอะไรใหม่', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกกระตือรือร้น', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านรู้สึกสิ้นหวัง', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านคิดว่าคนอื่นดีกว่าท่าน', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านอารมณ์เสียง่ายกับเรื่องเล็กๆ น้อยๆ อยู่เสมอ', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกอยากร้องไห้บ่อยๆ', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านมีความตั้งใจทำสิ่งใดสิ่งหนึ่งได้ไม่นาน', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านรู้สึกสดชื่นในเวลาตื่นนอนตอนเช้า', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านไม่อยากพบปะพูดคุยกับคนอื่น', 'yesScore': 1, 'noScore': 0},
+    {'question': 'ท่านตัดสินใจอะไรได้เร็ว', 'yesScore': 0, 'noScore': 1},
+    {'question': 'ท่านมีจิตใจสบายแจ่มใสเหมือนก่อน', 'yesScore': 0, 'noScore': 1},
   ];
 
-  static const List<Map<String, String>> _phq9Questions = [
-    {
-      'question': 'รู้สึกเบื่อ ไม่สนใจอยากทำอะไร',
-      'en': 'Little interest or pleasure in doing things',
-    },
-    {
-      'question': 'รู้สึกหดหู่ ท้อแท้ หรือสิ้นหวัง',
-      'en': 'Feeling down, depressed, or hopeless',
-    },
-    {
-      'question': 'นอนไม่หลับ หรือหลับมากเกินไป',
-      'en': 'Trouble falling or staying asleep, or sleeping too much',
-    },
-    {
-      'question': 'รู้สึกเหนื่อย ไม่มีแรง หรืออ่อนเพลีย',
-      'en': 'Feeling tired or having little energy',
-    },
-    {
-      'question': 'เบื่ออาหาร หรือกินมากเกินไป',
-      'en': 'Poor appetite or overeating',
-    },
-    {
-      'question': 'รู้สึกไม่ดีกับตัวเอง คิดว่าตัวเองล้มเหลว\nหรือทำให้ตัวเองหรือครอบครัวผิดหวัง',
-      'en': 'Feeling bad about yourself — or that you are a failure\nor have let yourself or your family down',
-    },
-    {
-      'question': 'ไม่มีสมาธิในการทำสิ่งต่างๆ เช่น อ่านหนังสือ\nหรือดูโทรทัศน์',
-      'en': 'Trouble concentrating on things, such as reading\nthe newspaper or watching television',
-    },
-    {
-      'question': 'พูดหรือเคลื่อนไหวช้าจนคนอื่นสังเกตเห็น\nหรือกระสับกระส่ายจนอยู่ไม่นิ่งมากกว่าปกติ',
-      'en': 'Moving or speaking so slowly that other people could\nhave noticed? Or the opposite — being fidgety or restless',
-    },
-    {
-      'question': 'คิดว่าตัวเองตายไปจะดีกว่า หรือคิดจะ\nทำร้ายตัวเอง',
-      'en': 'Thoughts that you would be better off dead\nor of hurting yourself in some way',
-    },
+  static const List<Map<String, dynamic>> _mmseQuestions = [
+    {'section': 'Orientation for Time', 'question': 'ตอบวันที่ได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Time', 'question': 'ตอบวันในสัปดาห์ได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Time', 'question': 'ตอบเดือนได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Time', 'question': 'ตอบปีได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Time', 'question': 'ตอบฤดูกาลได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Place', 'question': 'ตอบชื่อสถานที่ได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Place', 'question': 'ตอบตำแหน่ง/ชั้นของสถานที่ได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Place', 'question': 'ตอบเขต/อำเภอได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Place', 'question': 'ตอบจังหวัดได้ถูกต้อง', 'score': 1},
+    {'section': 'Orientation for Place', 'question': 'ตอบภาคได้ถูกต้อง', 'score': 1},
+    {'section': 'Registration', 'question': 'จำคำที่ 1 ได้', 'score': 1},
+    {'section': 'Registration', 'question': 'จำคำที่ 2 ได้', 'score': 1},
+    {'section': 'Registration', 'question': 'จำคำที่ 3 ได้', 'score': 1},
+    {'section': 'Attention/Calculation', 'question': 'ตอบข้อคำนวณ/สะกดถอยหลัง ข้อที่ 1 ถูกต้อง', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Attention/Calculation', 'question': 'ตอบข้อคำนวณ/สะกดถอยหลัง ข้อที่ 2 ถูกต้อง', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Attention/Calculation', 'question': 'ตอบข้อคำนวณ/สะกดถอยหลัง ข้อที่ 3 ถูกต้อง', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Attention/Calculation', 'question': 'ตอบข้อคำนวณ/สะกดถอยหลัง ข้อที่ 4 ถูกต้อง', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Attention/Calculation', 'question': 'ตอบข้อคำนวณ/สะกดถอยหลัง ข้อที่ 5 ถูกต้อง', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Recall', 'question': 'ระลึกคำที่ 1 ได้', 'score': 1},
+    {'section': 'Recall', 'question': 'ระลึกคำที่ 2 ได้', 'score': 1},
+    {'section': 'Recall', 'question': 'ระลึกคำที่ 3 ได้', 'score': 1},
+    {'section': 'Naming', 'question': 'บอกชื่อวัตถุชิ้นที่ 1 ได้ถูกต้อง', 'score': 1},
+    {'section': 'Naming', 'question': 'บอกชื่อวัตถุชิ้นที่ 2 ได้ถูกต้อง', 'score': 1},
+    {'section': 'Repetition', 'question': 'พูดตามประโยคได้ถูกต้อง', 'score': 1},
+    {'section': 'Verbal command', 'question': 'ทำคำสั่งข้อ 1 ถูกต้อง', 'score': 1},
+    {'section': 'Verbal command', 'question': 'ทำคำสั่งข้อ 2 ถูกต้อง', 'score': 1},
+    {'section': 'Verbal command', 'question': 'ทำคำสั่งข้อ 3 ถูกต้อง', 'score': 1},
+    {'section': 'Written command', 'question': 'อ่านคำสั่งและทำตามได้', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Writing', 'question': 'เขียนประโยคที่มีความหมายได้', 'score': 1, 'requiresLiteracy': true},
+    {'section': 'Visuo-construction', 'question': 'วาดรูปห้าเหลี่ยมซ้อนกันได้ถูกต้อง', 'score': 1},
   ];
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
+    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeInOut);
     _animController.forward();
   }
@@ -87,117 +109,124 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  List<Map<String, dynamic>> get _activeQuestions {
+    if (_selectedAssessment == AssessmentType.tgds) return _tgdsQuestions;
+    if (_mmseEducationLevel == MmseEducationLevel.illiterate) {
+      return _mmseQuestions.where((q) => q['requiresLiteracy'] != true).toList();
+    }
+    return _mmseQuestions;
+  }
+
+  int get _maxScore => _activeQuestions.fold<int>(0, (sum, q) => sum + (q['score'] as int? ?? 1));
+
+  String get _currentTitle {
+    if (!_hasStarted) return 'แบบทดสอบ';
+    return _selectedAssessment == AssessmentType.tgds ? 'แบบประเมิน TGDS' : 'แบบประเมิน MMSE-Thai 2002';
+  }
+
   void _startTest() {
     setState(() {
       _hasStarted = true;
       _currentQuestion = 0;
-      _answers = [];
+      _answers.clear();
       _selectedAnswer = null;
     });
     _animController.reset();
     _animController.forward();
   }
 
-  void _selectAnswer(int score) {
-    setState(() {
-      _selectedAnswer = score;
-    });
+  void _selectAnswer(int optionIndex) {
+    final question = _activeQuestions[_currentQuestion];
+    final int score;
+    if (_selectedAssessment == AssessmentType.tgds) {
+      score = optionIndex == 0 ? question['yesScore'] as int : question['noScore'] as int;
+    } else {
+      score = optionIndex == 0 ? (question['score'] as int? ?? 1) : 0;
+    }
 
-    Future.delayed(const Duration(milliseconds: 300), () {
+    setState(() => _selectedAnswer = optionIndex);
+    Future.delayed(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       setState(() {
         _answers.add(score);
         _selectedAnswer = null;
       });
-
-      if (_currentQuestion < _phq9Questions.length - 1) {
+      if (_currentQuestion < _activeQuestions.length - 1) {
         _animController.reset();
         _animController.forward();
-        setState(() {
-          _currentQuestion++;
-        });
+        setState(() => _currentQuestion++);
       } else {
         _showResults();
       }
     });
   }
 
-  Map<String, dynamic> _interpretScore(int totalScore) {
-    if (totalScore <= 4) {
-      return {
-        'level': 'ปกติ / น้อยมาก',
-        'levelEn': 'Minimal Depression',
-        'stressLevel': 'normal',
-        'color': const Color(0xFF4CAF50),
-        'icon': Icons.sentiment_very_satisfied,
-        'recommendation': 'ไม่พบอาการซึมเศร้า สุขภาพจิตของคุณอยู่ในเกณฑ์ดี',
-        'action': 'ดูแลสุขภาพกายใจเช่นเดิม ออกกำลังกาย นอนหลับพักผ่อนให้เพียงพอ',
-      };
-    } else if (totalScore <= 9) {
-      return {
-        'level': 'ซึมเศร้าเล็กน้อย',
-        'levelEn': 'Mild Depression',
-        'stressLevel': 'mild',
-        'color': const Color(0xFFFFC107),
-        'icon': Icons.sentiment_satisfied,
-        'recommendation': 'มีอาการซึมเศร้าเล็กน้อย ควรเฝ้าระวังและติดตามอาการ',
-        'action': 'แนะนำให้ทำกิจกรรมที่ชอบ ออกกำลังกาย พูดคุยกับคนใกล้ชิด',
-      };
-    } else if (totalScore <= 14) {
-      return {
-        'level': 'ซึมเศร้าปานกลาง',
-        'levelEn': 'Moderate Depression',
-        'stressLevel': 'moderate',
-        'color': const Color(0xFFFF9800),
-        'icon': Icons.sentiment_neutral,
-        'recommendation': 'มีอาการซึมเศร้าปานกลาง ควรปรึกษาผู้เชี่ยวชาญ',
-        'action': 'ควรพบแพทย์หรือนักจิตวิทยาเพื่อวางแผนการดูแลรักษา',
-      };
-    } else if (totalScore <= 19) {
-      return {
-        'level': 'ซึมเศร้าค่อนข้างรุนแรง',
-        'levelEn': 'Moderately Severe Depression',
-        'stressLevel': 'high',
-        'color': const Color(0xFFFF5722),
-        'icon': Icons.sentiment_dissatisfied,
-        'recommendation': 'มีอาการซึมเศร้าค่อนข้างรุนแรง จำเป็นต้องได้รับการดูแล',
-        'action': 'ควรพบจิตแพทย์โดยเร็ว เพื่อรับการรักษาที่เหมาะสม',
-      };
+  Map<String, dynamic> _interpretTgds(int totalScore) {
+    if (totalScore <= 12) {
+      return {'title': 'ปกติ', 'subtitle': 'Normal', 'color': const Color(0xFF4CAF50), 'icon': Icons.sentiment_very_satisfied, 'stressLevel': 'normal', 'recommendation': 'ไม่พบภาวะซึมเศร้า อยู่ในเกณฑ์ปกติ'};
+    } else if (totalScore <= 18) {
+      return {'title': 'ซึมเศร้าเล็กน้อย', 'subtitle': 'Mild Depression (TGDS)', 'color': const Color(0xFFFFC107), 'icon': Icons.sentiment_satisfied, 'stressLevel': 'mild', 'recommendation': 'ควรติดตามอาการและเพิ่มกิจกรรมเชิงบวกในชีวิตประจำวัน'};
+    } else if (totalScore <= 24) {
+      return {'title': 'ซึมเศร้าปานกลาง', 'subtitle': 'Moderate Depression (TGDS)', 'color': const Color(0xFFFF9800), 'icon': Icons.sentiment_neutral, 'stressLevel': 'moderate', 'recommendation': 'ควรปรึกษาผู้เชี่ยวชาญด้านสุขภาพจิตเพื่อประเมินเพิ่มเติม'};
+    }
+    return {'title': 'ซึมเศร้ารุนแรง', 'subtitle': 'Severe Depression (TGDS)', 'color': const Color(0xFFF44336), 'icon': Icons.sentiment_very_dissatisfied, 'stressLevel': 'high', 'recommendation': 'ควรเข้าพบแพทย์หรือจิตแพทย์โดยเร็ว'};
+  }
+
+  Map<String, dynamic> _interpretMmse(int totalScore) {
+    final bool impaired;
+    final String cutOffText;
+    if (_mmseEducationLevel == MmseEducationLevel.illiterate) {
+      impaired = totalScore <= 14;
+      cutOffText = 'เกณฑ์อ่านไม่ออกเขียนไม่ได้: <= 14 จาก 23';
+    } else if (_mmseEducationLevel == MmseEducationLevel.primary) {
+      impaired = totalScore <= 17;
+      cutOffText = 'เกณฑ์ประถมศึกษา: <= 17 จาก 30';
     } else {
+      impaired = totalScore <= 22;
+      cutOffText = 'เกณฑ์สูงกว่าประถม: <= 22 จาก 30';
+    }
+
+    if (impaired) {
       return {
-        'level': 'ซึมเศร้ารุนแรง',
-        'levelEn': 'Severe Depression',
-        'stressLevel': 'severe',
-        'color': const Color(0xFFF44336),
-        'icon': Icons.sentiment_very_dissatisfied,
-        'recommendation': 'มีอาการซึมเศร้าระดับรุนแรง ต้องได้รับการรักษาทันที',
-        'action': 'กรุณาพบจิตแพทย์โดยด่วน สายด่วนสุขภาพจิต 1323',
+        'title': 'สงสัยภาวะสมองเสื่อม',
+        'subtitle': 'Cognitive Impairment Suspected',
+        'color': const Color(0xFFFF9800),
+        'icon': Icons.warning_amber_rounded,
+        'stressLevel': 'moderate',
+        'recommendation': 'ผลอยู่ในช่วงที่ควรส่งต่อประเมินโดยบุคลากรทางการแพทย์',
+        'extra': cutOffText,
       };
     }
+    return {
+      'title': 'ไม่เข้าเกณฑ์ภาวะสมองเสื่อม',
+      'subtitle': 'Within Normal Range',
+      'color': const Color(0xFF4CAF50),
+      'icon': Icons.check_circle_outline,
+      'stressLevel': 'normal',
+      'recommendation': 'ผลยังไม่เข้าเกณฑ์สงสัยภาวะสมองเสื่อม ควรติดตามเป็นระยะ',
+      'extra': cutOffText,
+    };
   }
 
   Future<void> _showResults() async {
-    final totalScore = _answers.reduce((a, b) => a + b);
-    final maxScore = _phq9Questions.length * 3;
-    final interpretation = _interpretScore(totalScore);
+    final totalScore = _answers.fold<int>(0, (a, b) => a + b);
+    final interpretation = _selectedAssessment == AssessmentType.tgds ? _interpretTgds(totalScore) : _interpretMmse(totalScore);
 
-    if (widget.user != null) {
-      final saveResult = await ApiService.saveTestResult(
+    if (widget.user != null && _selectedAssessment == AssessmentType.tgds) {
+      await ApiService.saveTestResult(
         userId: widget.user!.id,
         stressScore: totalScore,
         depressionScore: totalScore,
-        stressLevel: interpretation['stressLevel'],
+        stressLevel: interpretation['stressLevel'] as String,
       );
-      print('💾 [TestScreen] saveTestResult: $saveResult');
     }
 
     if (!mounted) return;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _buildResultSheet(totalScore, maxScore, interpretation),
+      builder: (_) => _buildResultSheet(totalScore, _maxScore, interpretation),
     );
   }
 
@@ -208,187 +237,35 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios, color: AppColors.primaryBlue),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          _hasStarted ? 'แบบประเมิน PHQ-9' : 'แบบทดสอบ',
-          style: TextStyle(
-            color: AppColors.primaryBlue,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        leading: IconButton(icon: Icon(Icons.arrow_back_ios, color: AppColors.primaryBlue), onPressed: () => Navigator.pop(context)),
+        title: Text(_currentTitle, style: TextStyle(color: AppColors.primaryBlue, fontWeight: FontWeight.w600)),
         centerTitle: true,
         actions: [
           IconButton(
             onPressed: () {
               if (widget.user != null) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => SettingsScreen(user: widget.user!)),
-                );
+                Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(user: widget.user!)));
               }
             },
             icon: Icon(Icons.settings, color: AppColors.primaryBlue),
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: _hasStarted ? _buildQuiz() : _buildStart(),
-      ),
+      body: Padding(padding: const EdgeInsets.all(20), child: _hasStarted ? _buildQuiz() : _buildStart()),
     );
   }
 
   Widget _buildStart() {
     return SingleChildScrollView(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.primaryBlue,
-                  AppColors.primaryBlue.withOpacity(0.8),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryBlue.withOpacity(0.3),
-                  blurRadius: 15,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.psychology_outlined,
-                    color: Colors.white,
-                    size: 40,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'PHQ-9',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    letterSpacing: 2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Patient Health Questionnaire-9',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withOpacity(0.85),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'แบบประเมินภาวะซึมเศร้ามาตรฐานสากล',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.white.withOpacity(0.9),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.blue.shade50,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.blue.shade100),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.info_outline, color: AppColors.primaryBlue, size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      'เกี่ยวกับแบบทดสอบ',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryBlue,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _buildInfoRow('📋', 'จำนวนคำถาม: 9 ข้อ'),
-                _buildInfoRow('⏱️', 'ใช้เวลา: ประมาณ 2-3 นาที'),
-                _buildInfoRow('📊', 'คะแนนเต็ม: 27 คะแนน'),
-                _buildInfoRow('🏥', 'มาตรฐาน: WHO / APA'),
-                const SizedBox(height: 8),
-                Text(
-                  'แบบทดสอบนี้ใช้เป็นเครื่องมือคัดกรองเบื้องต้น ไม่สามารถใช้วินิจฉัยโรคได้',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade50,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'เกณฑ์ประเมินผล',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildScoreRange('0-4', 'ปกติ', const Color(0xFF4CAF50)),
-                _buildScoreRange('5-9', 'ซึมเศร้าเล็กน้อย', const Color(0xFFFFC107)),
-                _buildScoreRange('10-14', 'ซึมเศร้าปานกลาง', const Color(0xFFFF9800)),
-                _buildScoreRange('15-19', 'ค่อนข้างรุนแรง', const Color(0xFFFF5722)),
-                _buildScoreRange('20-27', 'รุนแรง', const Color(0xFFF44336)),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
+          _buildAssessmentSelector(),
+          const SizedBox(height: 16),
+          _buildAssessmentInfo(),
+          const SizedBox(height: 16),
+          if (_selectedAssessment == AssessmentType.mmse) _buildMmseOptions(),
+          if (_selectedAssessment == AssessmentType.mmse) const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
@@ -396,77 +273,105 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryBlue,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                elevation: 4,
-                shadowColor: AppColors.primaryBlue.withOpacity(0.4),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.play_arrow_rounded, color: Colors.white, size: 24),
-                  SizedBox(width: 8),
-                  Text(
-                    'เริ่มทำแบบประเมิน',
-                    style: TextStyle(
-                      fontSize: 17,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+              child: const Text('เริ่มทำแบบประเมิน', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
-
-          const SizedBox(height: 16),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(String emoji, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 16)),
-          const SizedBox(width: 8),
-          Text(text, style: const TextStyle(fontSize: 14)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildScoreRange(String range, String label, Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Container(
-            width: 12,
-            height: 12,
+  Widget _buildAssessmentSelector() {
+    Widget card({required AssessmentType type, required IconData icon, required String title, required String subtitle}) {
+      final selected = _selectedAssessment == type;
+      return Expanded(
+        child: InkWell(
+          onTap: () => setState(() => _selectedAssessment = type),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(3),
+              color: selected ? AppColors.primaryBlue.withOpacity(0.08) : Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: selected ? AppColors.primaryBlue : Colors.grey.shade300, width: selected ? 2 : 1),
+            ),
+            child: Column(
+              children: [
+                Icon(icon, color: selected ? AppColors.primaryBlue : Colors.grey.shade700),
+                const SizedBox(height: 8),
+                Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: selected ? AppColors.primaryBlue : Colors.black87)),
+                const SizedBox(height: 4),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: Colors.grey.shade600), textAlign: TextAlign.center),
+              ],
             ),
           ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 45,
-            child: Text(
-              range,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        card(type: AssessmentType.tgds, icon: Icons.mood, title: 'TGDS', subtitle: 'คัดกรองซึมเศร้า'),
+        const SizedBox(width: 10),
+        card(type: AssessmentType.mmse, icon: Icons.psychology_alt_rounded, title: 'MMSE', subtitle: 'คัดกรองสมองเสื่อม'),
+      ],
+    );
+  }
+
+  Widget _buildAssessmentInfo() {
+    final bool isTgds = _selectedAssessment == AssessmentType.tgds;
+    final String title = isTgds ? 'Thai Geriatric Depression Scale' : 'MMSE-Thai 2002';
+    final String detail = isTgds
+        ? 'จำนวนคำถาม 30 ข้อ, ใช้เวลา 5-8 นาที, คะแนนเต็ม 30'
+        : 'แบบประเมินสภาพสมองเบื้องต้น 11 หมวด, ใช้สำหรับผู้ประเมินบันทึกผลถูก/ผิด';
+    final String caution = isTgds
+        ? 'ใช้เพื่อคัดกรองเบื้องต้น ไม่ใช้แทนการวินิจฉัย'
+        : 'แนะนำให้ผู้ดูแลหรือบุคลากรสาธารณสุขเป็นผู้กรอกระหว่างสัมภาษณ์';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.blue.shade100)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryBlue, fontSize: 16)),
+          const SizedBox(height: 8),
+          Text(detail, style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 6),
+          Text(caution, style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontStyle: FontStyle.italic)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMmseOptions() {
+    Widget chip(MmseEducationLevel level, String label) {
+      final selected = _mmseEducationLevel == level;
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(() => _mmseEducationLevel = level),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.grey.shade300)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('เลือกระดับการศึกษาเพื่อใช้เกณฑ์แปลผล', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              chip(MmseEducationLevel.illiterate, 'อ่านไม่ออกเขียนไม่ได้'),
+              chip(MmseEducationLevel.primary, 'ประถมศึกษา'),
+              chip(MmseEducationLevel.higher, 'สูงกว่าประถม'),
+            ],
           ),
         ],
       ),
@@ -474,8 +379,10 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildQuiz() {
-    final question = _phq9Questions[_currentQuestion];
-    final progress = (_currentQuestion + 1) / _phq9Questions.length;
+    final questions = _activeQuestions;
+    final question = questions[_currentQuestion];
+    final progress = (_currentQuestion + 1) / questions.length;
+    final answerOptions = _selectedAssessment == AssessmentType.tgds ? _tgdsAnswerOptions : _mmseAnswerOptions;
 
     return FadeTransition(
       opacity: _fadeAnim,
@@ -483,203 +390,55 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             Row(
               children: [
-                Text(
-                  'ข้อ ${_currentQuestion + 1}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryBlue,
-                  ),
-                ),
-                Text(
-                  ' / ${_phq9Questions.length}',
-                  style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                ),
+                Text('ข้อ ${_currentQuestion + 1} / ${questions.length}', style: TextStyle(color: AppColors.primaryBlue, fontWeight: FontWeight.w600)),
                 const Spacer(),
-                Text(
-                  '${(progress * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryBlue,
-                  ),
-                ),
+                Text('${(progress * 100).round()}%', style: TextStyle(color: AppColors.primaryBlue, fontWeight: FontWeight.w600)),
               ],
             ),
             const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: Colors.grey[200],
-                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
-                minHeight: 8,
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amber.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.lightbulb_outline, size: 18, color: Colors.amber.shade700),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _phq9Instruction,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.amber.shade900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
+            LinearProgressIndicator(value: progress, minHeight: 8, borderRadius: BorderRadius.circular(6), valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryBlue)),
+            const SizedBox(height: 18),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.primaryBlue.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: AppColors.primaryBlue.withOpacity(0.15),
-                ),
-              ),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: AppColors.primaryBlue.withOpacity(0.05), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primaryBlue.withOpacity(0.2))),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    question['question']!,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                      height: 1.6,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    question['en']!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[500],
-                      fontStyle: FontStyle.italic,
-                      height: 1.4,
-                    ),
-                  ),
+                  if (_selectedAssessment == AssessmentType.mmse)
+                    Text('${question['section']}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w600)),
+                  if (_selectedAssessment == AssessmentType.mmse) const SizedBox(height: 6),
+                  Text('${question['question']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.45)),
                 ],
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            ...List.generate(_answerOptions.length, (index) {
-              final isSelected = _selectedAnswer == index;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 12),
-                child: Material(
-                  color: isSelected
-                    ? AppColors.primaryBlue.withOpacity(0.1)
-                    : Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    onTap: () => _selectAnswer(index),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected
-                            ? AppColors.primaryBlue
-                            : Colors.grey.shade300,
-                          width: isSelected ? 2 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                ? AppColors.primaryBlue
-                                : Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$index',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: isSelected ? Colors.white : Colors.grey[600],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              _answerOptions[index],
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                color: isSelected ? AppColors.primaryBlue : AppColors.textDark,
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(Icons.check_circle, color: AppColors.primaryBlue, size: 24),
-                        ],
-                      ),
+            const SizedBox(height: 16),
+            ...List.generate(answerOptions.length, (index) {
+              final selected = _selectedAnswer == index;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _selectAnswer(index),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.primaryBlue.withOpacity(0.1) : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: selected ? AppColors.primaryBlue : Colors.grey.shade300, width: selected ? 2 : 1),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(answerOptions[index], style: TextStyle(fontSize: 15, fontWeight: selected ? FontWeight.w600 : FontWeight.w400))),
+                        if (selected) Icon(Icons.check_circle, color: AppColors.primaryBlue),
+                      ],
                     ),
                   ),
                 ),
               );
             }),
-
-            if (_currentQuestion == 8)
-              Container(
-                margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.shade200),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.phone_in_talk, color: Colors.red.shade700, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'หากคุณมีความคิดทำร้ายตัวเอง กรุณาโทรสายด่วนสุขภาพจิต 1323 ตลอด 24 ชม.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.red.shade800,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
           ],
         ),
       ),
@@ -687,223 +446,67 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildResultSheet(int totalScore, int maxScore, Map<String, dynamic> interpretation) {
-    final Color resultColor = interpretation['color'];
-    final IconData resultIcon = interpretation['icon'];
-    final double percentage = totalScore / maxScore;
+    final Color color = interpretation['color'] as Color;
+    final double percentage = maxScore == 0 ? 0 : totalScore / maxScore;
+    final bool isMmse = _selectedAssessment == AssessmentType.mmse;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: resultColor.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(resultIcon, size: 50, color: resultColor),
-            ),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
             const SizedBox(height: 16),
-
+            Icon(interpretation['icon'] as IconData, size: 54, color: color),
+            const SizedBox(height: 12),
+            Text(interpretation['title'] as String, style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: color), textAlign: TextAlign.center),
+            Text(interpretation['subtitle'] as String, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text(
-                'ผลประเมิน PHQ-9',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(12)),
+              child: Column(
+                children: [
+                  Text('$totalScore / $maxScore', style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: color)),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(value: percentage, minHeight: 8, borderRadius: BorderRadius.circular(8), valueColor: AlwaysStoppedAnimation<Color>(color)),
+                ],
               ),
             ),
             const SizedBox(height: 12),
-
-            Text(
-              interpretation['level'],
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: resultColor,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              interpretation['levelEn'],
-              style: TextStyle(fontSize: 13, color: Colors.grey[500]),
-            ),
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        '$totalScore',
-                        style: TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.bold,
-                          color: resultColor,
-                        ),
-                      ),
-                      Text(
-                        ' / $maxScore',
-                        style: TextStyle(
-                          fontSize: 20,
-                          color: Colors.grey[400],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: percentage,
-                      backgroundColor: Colors.grey[200],
-                      valueColor: AlwaysStoppedAnimation<Color>(resultColor),
-                      minHeight: 10,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: resultColor.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: resultColor.withOpacity(0.2)),
-              ),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withOpacity(0.2))),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.local_hospital_outlined, color: resultColor, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'การประเมิน',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: resultColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    interpretation['recommendation'],
-                    style: const TextStyle(fontSize: 14, height: 1.5),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.tips_and_updates_outlined, color: resultColor, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'สิ่งที่ควรทำ',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: resultColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    interpretation['action'],
-                    style: const TextStyle(fontSize: 14, height: 1.5),
-                  ),
+                  Text('สรุปผล', style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+                  const SizedBox(height: 6),
+                  Text(interpretation['recommendation'] as String),
+                  if (interpretation['extra'] != null) ...[
+                    const SizedBox(height: 8),
+                    Text('${interpretation['extra']}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                  ],
                 ],
               ),
             ),
-
-            if (widget.user != null) ...[
+            if (!isMmse && totalScore >= 25) ...[
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.cloud_done, color: Colors.green, size: 18),
-                  const SizedBox(width: 6),
-                  Text(
-                    'บันทึกผลลง Supabase แล้ว',
-                    style: TextStyle(color: Colors.green[700], fontSize: 13),
-                  ),
-                ],
-              ),
-            ],
-
-            if (totalScore >= 15) ...[
-              const SizedBox(height: 16),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.shade300),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.phone, color: Colors.red.shade700),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'สายด่วนสุขภาพจิต',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red.shade800,
-                            ),
-                          ),
-                          Text(
-                            '1323 (24 ชม.) · สมาริตันส์ 02-713-6793',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.red.shade700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.red.shade300)),
+                child: Text('หากมีความคิดทำร้ายตนเอง โทร 1323 ได้ตลอด 24 ชั่วโมง', style: TextStyle(color: Colors.red.shade700)),
               ),
             ],
-
-            const SizedBox(height: 20),
-
+            if (_selectedAssessment == AssessmentType.mmse) ...[
+              const SizedBox(height: 10),
+              Text('หมายเหตุ: MMSE ในแอปนี้เป็นแบบช่วยบันทึกคะแนนสำหรับผู้ประเมิน', style: TextStyle(fontSize: 12, color: Colors.grey.shade600), textAlign: TextAlign.center),
+            ],
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
@@ -912,39 +515,27 @@ class _TestScreenState extends State<TestScreen> with SingleTickerProviderStateM
                       Navigator.pop(context);
                       Navigator.pop(context);
                     },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: Colors.grey.shade400),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text('ปิด', style: TextStyle(fontSize: 15)),
+                    child: const Text('ปิด'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.pop(context);
-                      _startTest();
+                      setState(() {
+                        _hasStarted = false;
+                        _currentQuestion = 0;
+                        _answers.clear();
+                        _selectedAnswer = null;
+                      });
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'ทดสอบอีกครั้ง',
-                      style: TextStyle(color: Colors.white, fontSize: 15),
-                    ),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryBlue),
+                    child: const Text('ทำแบบทดสอบใหม่', style: TextStyle(color: Colors.white)),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
           ],
         ),
       ),
